@@ -3,284 +3,178 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Watch Once, Imagine, Act: Learning to Use New Tools with Context-Conditioned World Models</title>
-<meta name="description" content="A robot watches a short demonstration of an unfamiliar tool, imagines what each candidate motion would do with it using a context-conditioned V-JEPA 2-AC world model, and acts on the best one. Simulated SO-101 arm in MuJoCo, held-out tools.">
+<title>Learning to Use New Tools from a Demonstration with a Context-Conditioned World Model</title>
+<meta name="description" content="A simulated SO-101 arm sees a short demonstration of an unfamiliar tool, predicts the outcome of candidate motions with a context-conditioned V-JEPA 2-AC world model, and executes the best one.">
 <style>
-  :root { --ink:#16181d; --muted:#666b75; --line:#e4e6ea; --bg:#f4f5f7; --card:#fff; --blue:#257de0; --green:#1f9d55; --red:#d64545; --amber:#b86e00; }
-  * { box-sizing:border-box; }
-  html { scroll-behavior:smooth; }
-  body { margin:0; font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:var(--ink); background:var(--bg); }
-  .wrap { max-width:1040px; margin:0 auto; padding:0 20px; }
-  a { color:var(--blue); }
-
-  /* hero */
-  header { text-align:center; padding:56px 0 18px; }
-  .kicker { display:inline-block; font-size:.8rem; letter-spacing:.08em; text-transform:uppercase; color:var(--amber); background:#fff4e2; padding:3px 12px; border-radius:999px; }
-  h1 { font-size:clamp(1.8rem,4vw,2.9rem); line-height:1.15; margin:16px auto 10px; max-width:900px; letter-spacing:-.02em; }
-  h1 span { color:var(--blue); }
-  .sub { font-size:1.15rem; color:var(--muted); margin:0 auto; max-width:720px; }
-  .author { margin:14px 0 4px; font-weight:600; }
-  .pills { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:18px 0 0; }
-  .pill { display:inline-flex; align-items:center; gap:6px; padding:9px 18px; border-radius:999px; background:var(--ink); color:#fff; text-decoration:none; font-weight:600; font-size:.95rem; transition:transform .15s; }
-  .pill:hover { transform:translateY(-2px); }
-  .pill.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
-
-  .card { background:var(--card); border-radius:16px; box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 28px rgba(0,0,0,.06); overflow:hidden; }
-  .hero { margin:30px 0 0; position:relative; }
-  .hero video { width:100%; display:block; }
-  .tag { position:absolute; top:62px; padding:6px 12px; border-radius:8px; font-weight:700; font-size:.9rem; color:#fff; }
-  .tag.l { left:14px; background:rgba(31,157,85,.92); } .tag.r { left:calc(50% + 14px); background:rgba(214,69,69,.92); }
-  .caption { color:var(--muted); font-size:.9rem; text-align:center; margin:10px 0 0; }
-
-  section { padding:64px 0 0; }
-  h2 { font-size:clamp(1.4rem,2.6vw,2rem); margin:0 0 6px; letter-spacing:-.01em; text-align:center; }
-  .lead { color:var(--muted); text-align:center; margin:0 auto 26px; max-width:680px; }
-
-  /* steps */
-  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; }
-  .step video { width:100%; display:block; aspect-ratio:4/3; object-fit:cover; background:#ddd; }
-  .step .t { padding:14px 16px 16px; }
-  .step .n { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:50%; background:var(--blue); color:#fff; font-weight:700; font-size:.85rem; margin-right:8px; }
-  .step b { font-size:1.05rem; }
-  .step p { margin:6px 0 0; color:var(--muted); font-size:.92rem; }
-  .arch { margin-top:22px; padding:18px; }
-  .arch img { width:100%; display:block; }
-
-  /* slider */
-  .cmp { position:relative; aspect-ratio:640/424; max-width:760px; margin:0 auto; user-select:none; touch-action:none; cursor:ew-resize; }
-  .cmp video { position:absolute; inset:0; width:100%; height:100%; display:block; pointer-events:none; }
+  body { margin:0; background:#fff; color:#222; font:16px/1.6 "Helvetica Neue",Helvetica,Arial,sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:56px 24px 72px; }
+  h1 { font-weight:600; font-size:34px; line-height:1.25; text-align:center; margin:0 0 18px; }
+  .meta { text-align:center; color:#444; }
+  .meta .name { font-size:18px; }
+  .meta .note { color:#888; font-size:14px; margin-top:4px; }
+  h2 { font-weight:600; font-size:24px; margin:56px 0 14px; padding-bottom:6px; border-bottom:1px solid #e3e3e3; }
+  p { margin:0 0 14px; }
+  .muted { color:#666; }
+  video { width:100%; display:block; background:#eee; }
+  .row { display:grid; gap:12px; }
+  .row.c2 { grid-template-columns:1fr 1fr; }
+  .row.c4 { grid-template-columns:1fr 1fr 1fr 1fr; }
+  .cap { font-size:13.5px; color:#555; margin-top:6px; line-height:1.4; }
+  .cap b { color:#222; font-weight:600; }
+  .ok { color:#2a7a3b; } .no { color:#b23a3a; }
+  .tabs { display:flex; flex-wrap:wrap; gap:4px 18px; margin:0 0 14px; font-size:15px; }
+  .tabs button { background:none; border:0; padding:4px 0; font:inherit; color:#777; cursor:pointer; border-bottom:2px solid transparent; }
+  .tabs button.on { color:#222; border-bottom-color:#222; }
+  .cmp { position:relative; max-width:720px; margin:0 auto; aspect-ratio:4/3; cursor:ew-resize; user-select:none; touch-action:none; }
+  .cmp video { position:absolute; inset:0; height:100%; pointer-events:none; }
   .cmp .top { clip-path:inset(0 50% 0 0); }
-  .cmp .bar { position:absolute; top:0; bottom:0; left:50%; width:3px; margin-left:-1.5px; background:#fff; box-shadow:0 0 0 1px rgba(0,0,0,.15); }
-  .cmp .knob { position:absolute; top:50%; left:50%; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%; background:#fff; box-shadow:0 2px 10px rgba(0,0,0,.25); display:grid; place-items:center; font-weight:700; color:var(--ink); }
-  .cmp .lab { position:absolute; top:12px; padding:5px 10px; border-radius:6px; color:#fff; font-weight:700; font-size:.85rem; }
-  .cmp .lab.a { left:12px; background:rgba(31,157,85,.92); } .cmp .lab.d { right:12px; background:rgba(214,69,69,.92); }
-
-  /* selectors */
-  .seg { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:0 0 16px; }
-  .seg button { border:1px solid var(--line); background:#fff; color:var(--ink); padding:7px 14px; border-radius:999px; font:inherit; font-size:.9rem; cursor:pointer; transition:all .15s; }
-  .seg button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
-
-  /* explorer */
-  .explorer { display:grid; grid-template-columns:1fr 240px; gap:18px; align-items:start; }
-  .player video { width:100%; display:block; }
-  .chips { display:flex; gap:8px; flex-wrap:wrap; padding:12px 14px; border-top:1px solid var(--line); }
-  .chip { font-size:.85rem; padding:4px 10px; border-radius:999px; background:#f0f1f3; font-variant-numeric:tabular-nums; }
-  .chip.ok { background:#e5f6ec; color:#14703c; } .chip.no { background:#fdeaea; color:#a12f2f; }
-  .legend { font-size:.82rem; color:var(--muted); padding:0 14px 12px; }
-  .list { display:flex; flex-direction:column; gap:8px; max-height:620px; overflow:auto; padding-right:4px; }
-  .ep { text-align:left; border:1px solid var(--line); background:#fff; border-radius:12px; padding:10px 12px; cursor:pointer; font:inherit; transition:all .15s; }
-  .ep:hover { border-color:#c5cad3; }
-  .ep.on { border-color:var(--blue); box-shadow:0 0 0 2px rgba(37,125,224,.18); }
-  .ep .k { font-weight:700; font-size:.92rem; } .ep .s { color:var(--muted); font-size:.82rem; }
-  .dots { margin-top:4px; letter-spacing:2px; font-size:.8rem; }
-
-  /* results */
-  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-bottom:22px; }
-  .stat { padding:22px; text-align:center; }
-  .stat .v { font-size:clamp(1.6rem,3.4vw,2.3rem); font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
-  .stat .v .from { color:#9aa0aa; font-weight:700; }
-  .stat .l { color:var(--muted); font-size:.92rem; margin-top:4px; }
-  .bars { padding:22px 24px; }
-  .bar-row { display:grid; grid-template-columns:260px 1fr 56px; gap:12px; align-items:center; margin:9px 0; font-size:.93rem; }
-  .track { height:14px; background:#f0f1f3; border-radius:7px; overflow:hidden; }
-  .fill { height:100%; width:0; background:#b9bec7; border-radius:7px; transition:width 1.1s cubic-bezier(.2,.8,.2,1); }
-  .fill.me { background:var(--blue); } .fill.ref { background:#dfe2e7; }
-  .num { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
-  .findings { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; margin-top:18px; }
-  .finding { padding:18px; }
-  .finding .h { font-weight:700; margin-bottom:4px; }
-  .finding .h .i { margin-right:6px; }
-  .finding p { margin:0; color:var(--muted); font-size:.92rem; }
-
-  details.card { padding:18px 22px; margin-top:18px; }
-  details summary { cursor:pointer; font-weight:700; }
-  details p { color:#333; text-align:justify; }
-
-  footer { text-align:center; color:var(--muted); font-size:.85rem; padding:60px 0 40px; }
-  @media (max-width:820px) { .steps,.stats,.findings { grid-template-columns:1fr; } .explorer { grid-template-columns:1fr; } .list { max-height:none; flex-direction:row; overflow-x:auto; } .ep { min-width:180px; } .bar-row { grid-template-columns:130px 1fr 48px; font-size:.82rem; } .tag { top:40px; font-size:.75rem; } }
+  .cmp .line { position:absolute; top:0; bottom:0; left:50%; width:2px; margin-left:-1px; background:#fff; }
+  .cmp .handle { position:absolute; top:50%; left:50%; width:30px; height:30px; margin:-15px 0 0 -15px; border-radius:50%; border:2px solid #fff; background:rgba(0,0,0,.25); }
+  table { border-collapse:collapse; width:100%; font-size:15px; margin:6px 0 10px; }
+  th, td { padding:7px 8px; border-bottom:1px solid #eee; text-align:left; }
+  th { font-weight:600; border-bottom:1px solid #ccc; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.ours td { font-weight:600; }
+  ul { padding-left:20px; margin:0 0 14px; } li { margin:4px 0; }
+  footer { margin-top:64px; text-align:center; color:#999; font-size:13px; }
+  @media (max-width:760px) { .row.c4 { grid-template-columns:1fr 1fr; } .row.c2 { grid-template-columns:1fr; } h1 { font-size:26px; } }
 </style>
 </head>
 <body>
-<div class="wrap">
+<main>
 
-<header>
-  <span class="kicker">Work in progress &middot; simulation</span>
-  <h1>Watch once, <span>imagine</span>, act:<br>using new tools with a context-conditioned world model</h1>
-  <p class="sub">A robot sees a short demo of a tool it has never used, imagines what each motion would do with it, and acts on the best one.</p>
-  <div class="author">Ashrith Edukulla</div>
-  <div class="pills">
-    <a class="pill" href="#demos">&#9654; Videos</a>
-    <a class="pill ghost" href="#idea">How it works</a>
-    <a class="pill ghost" href="#results">Results</a>
-    <a class="pill ghost" href="#abstract">Abstract</a>
-  </div>
-</header>
-
-<div class="card hero">
-  <video src="media/hero.mp4" autoplay muted loop playsinline></video>
-  <span class="tag l">&#10003; imagines, then acts</span><span class="tag r">&#10007; acts without imagining</span>
+<h1>Learning to Use New Tools from a Demonstration<br>with a Context-Conditioned World Model</h1>
+<div class="meta">
+  <div class="name">Ashrith Edukulla</div>
+  <div class="note">Work in progress. Simulation results, December 2026.</div>
 </div>
-<p class="caption">Same scene and goal, held-out tools. Left: the tool and plan the world model chose after imagining 36 options. Right: the proposer's first plan with the given tool. Orange dots show the object path the model imagined.</p>
 
-<section id="idea">
-  <h2>The idea in three steps</h2>
-  <p class="lead">No fine-tuning at test time. Everything the robot knows about the new tool comes from its demo.</p>
-  <div class="steps">
-    <div class="card step"><video src="media/demo_stick03.mp4" autoplay muted loop playsinline></video>
-      <div class="t"><span class="n">1</span><b>Watch a demo</b><p>A few seconds of the unfamiliar tool in use, recorded in another scene, are encoded into a tool context.</p></div></div>
-    <div class="card step"><video src="media/job013_ep_00040_00_push_A.mp4" autoplay muted loop playsinline></video>
-      <div class="t"><span class="n">2</span><b>Imagine every plan</b><p>A V-JEPA 2-AC world model, conditioned on the context, rolls out 36 candidate motions (3 tools &times; 12) and predicts where the object ends up.</p></div></div>
-    <div class="card step"><video src="media/job005_ep_00292_03_drag_A.mp4" autoplay muted loop playsinline></video>
-      <div class="t"><span class="n">3</span><b>Act on the best</b><p>The planner scores the imagined outcomes for goal progress, effort and uncertainty, then executes the winner.</p></div></div>
-  </div>
-  <div class="card arch"><img src="assets/architecture.png" alt="Inference architecture: support demonstration to context encoder; current observation to VLA proposer; world-model ensemble predicts rollouts given the context; goal-conditioned scorer; joint controller; replanning loop."></div>
-  <p class="caption">Architecture. The context enters only the world model, never the proposer, so the same plans are judged with and without it.</p>
-</section>
-
-<section id="demos">
-  <h2>Imagination vs. none: drag to compare</h2>
-  <p class="lead">Left of the divider: tool and plan chosen by imagining. Right: the proposer's first plan with the given tool. All tools are held out from training.</p>
-  <div class="seg" id="cmpSeg">
-    <button class="on" data-ep="job003_ep_00292_02_drag">Drag goal 1</button>
-    <button data-ep="job005_ep_00292_03_drag">Drag goal 2</button>
-    <button data-ep="job013_ep_00040_00_push">Push goal</button>
-  </div>
-  <div class="card cmp" id="cmp">
-    <video class="base" muted loop playsinline autoplay src="media/job003_ep_00292_02_drag_D.mp4"></video>
-    <video class="top" muted loop playsinline autoplay src="media/job003_ep_00292_02_drag_A.mp4"></video>
-    <div class="bar"></div><div class="knob">&#8596;</div>
-    <span class="lab a">with world model</span><span class="lab d">without</span>
-  </div>
-</section>
-
-<section>
-  <h2>Episode explorer</h2>
-  <p class="lead">12 held-out episodes, replayed exactly from the evaluation. Each shows four ways to act at once.</p>
-  <div class="seg" id="filt">
-    <button class="on" data-g="all">All</button>
-    <button data-g="rescue">Rescued by imagination</button>
-    <button data-g="ctx">Context changes the choice</button>
-    <button data-g="drag">Drag (friction)</button>
-    <button data-g="fail">Failures</button>
-  </div>
-  <div class="explorer">
-    <div class="card player">
-      <video id="pv" controls muted loop playsinline autoplay preload="auto"></video>
-      <div class="chips" id="pc"></div>
-      <div class="legend">A: world model + demo context &middot; C: world model trained without context &middot; D: no world model &middot; best: fastest plan that succeeds in simulation. &#10003; with seconds until the object settled in the goal.</div>
-    </div>
-    <div class="list" id="pl"></div>
-  </div>
-</section>
-
-<section>
-  <h2>With the real VLA (&pi;0.5)</h2>
-  <p class="lead">The two context demos (left) and four conditions on one held-out stick. &pi;0.5 reaches toward the object but never lowers the tool to push, so there is nothing good to choose from yet.</p>
-  <div class="card"><video src="videos/pi05_four_conditions_stick03.mp4" controls muted loop playsinline preload="metadata" style="width:100%;display:block"></video></div>
-  <p class="caption">Top: world model + VLA + context &middot; world model + VLA. Bottom: VLA + context (closest-to-demo chunk) &middot; VLA only.</p>
-</section>
-
-<section id="results">
-  <h2>Results at a glance</h2>
-  <p class="lead">72 held-out episodes (unseen tools and an unseen tool category). Push, pull and drag goals. Paired across conditions.</p>
-  <div class="stats">
-    <div class="card stat"><div class="v"><span class="from">49%</span> &rarr; 92%</div><div class="l">success, with vs. without imagining</div></div>
-    <div class="card stat"><div class="v"><span class="from">0.40</span> &rarr; 0.84</div><div class="l">time efficiency (1.0 = fastest possible)</div></div>
-    <div class="card stat"><div class="v">+3 to +7 pts</div><div class="l">from demo context (small, mostly n.s.)</div></div>
-  </div>
-  <div class="card bars" id="bars">
-    <div class="bar-row"><span>Fastest successful plan (oracle)</span><div class="track"><div class="fill ref" data-v="100"></div></div><span class="num">100%</span></div>
-    <div class="bar-row"><b>World model + demo context</b><div class="track"><div class="fill me" data-v="91.7"></div></div><span class="num">92%</span></div>
-    <div class="bar-row"><span>Same model, context removed</span><div class="track"><div class="fill" data-v="88.9"></div></div><span class="num">89%</span></div>
-    <div class="bar-row"><span>World model trained w/o context</span><div class="track"><div class="fill" data-v="87.5"></div></div><span class="num">88%</span></div>
-    <div class="bar-row"><span>Least arm motion, no model</span><div class="track"><div class="fill" data-v="69.4"></div></div><span class="num">69%</span></div>
-    <div class="bar-row"><span>Random candidate plan</span><div class="track"><div class="fill" data-v="68.4"></div></div><span class="num">68%</span></div>
-    <div class="bar-row"><span>Proposer's first plan, no model</span><div class="track"><div class="fill" data-v="48.6"></div></div><span class="num">49%</span></div>
-  </div>
-  <div class="findings">
-    <div class="card finding"><div class="h"><span class="i">&#9989;</span>Imagination works</div><p>The world model's scores separate plans that succeed from plans that fail (AUC 0.69). Predicted and true time to goal correlate (r = 0.51).</p></div>
-    <div class="card finding"><div class="h"><span class="i">&#9888;&#65039;</span>Hidden friction is not used yet</div><p>The planner picks friction-dependent drags as often with slippery tools as with grippy ones, even when given the true friction. It wins drag goals mostly by pushing.</p></div>
-    <div class="card finding"><div class="h"><span class="i">&#128679;</span>The VLA is the next bottleneck</div><p>A &pi;0.5 fine-tune on 301 demos rarely makes contact: 8% success with or without context, 4% alone.</p></div>
-  </div>
-  <details class="card"><summary>More detail: drag choices by tool grip, and success by task</summary>
-    <img src="assets/drag_choice.png" alt="Drag plans chosen with grippy vs slippery tools" style="width:100%;margin-top:14px">
-    <img src="assets/suite1_success.png" alt="Success by condition and task" style="width:100%;margin-top:14px">
-  </details>
-</section>
-
-<section id="abstract">
-  <h2>Abstract</h2>
-  <details class="card" open><summary>Read the abstract</summary>
-  <p>Two tools can look alike and behave very differently: one grips, the other slides; one hooks, the other only pushes. We study whether a robot can learn how to use an unfamiliar tool from a short demonstration of that tool and use it to solve a new task. A tool-context encoder reads the demonstrations. A VLA or motion proposer suggests candidate plans. A context-conditioned V-JEPA 2-AC world model imagines what each plan would do with that tool. A planner executes the plan whose imagined outcome best reaches the goal. On a simulated SO-101 arm in MuJoCo with held-out tools and an unseen tool category, imagining before acting raises success from 49% to 92% and roughly doubles time efficiency. It clearly beats random (68%) and minimal-motion (69%) plan choice. The demonstration context adds only a small gain so far: the world model does not yet capture hidden properties such as friction, and a fine-tuned &pi;0.5 proposer does not yet produce contact-making tool motions. Both are the next steps.</p>
-  </details>
-</section>
-
-<footer>Ashrith Edukulla &middot; preliminary simulation results, December 2026</footer>
+<div class="row c2" style="margin-top:36px">
+  <div><video src="media/ep/job003_ep_00292_02_drag_A.mp4" autoplay muted loop playsinline></video>
+    <div class="cap"><b>With the world model.</b> It predicts the outcome of 36 candidate motions (3 tools &times; 12) and executes the best: <span class="ok">success</span>.</div></div>
+  <div><video src="media/ep/job003_ep_00292_02_drag_D.mp4" autoplay muted loop playsinline></video>
+    <div class="cap"><b>Without it.</b> The proposer's first motion with the given tool: <span class="no">the object misses the goal</span>.</div></div>
 </div>
+<p class="cap" style="text-align:center;margin-top:10px">Held-out tools, same scene. The white ring marks the goal.</p>
+
+<h2>Abstract</h2>
+<p>Tools that look alike can behave very differently: one grips and another slides, one hooks and another only pushes. We ask whether a robot can learn how to use an unfamiliar tool from a short demonstration of it. A context encoder summarizes the demonstrations; a proposer (a VLA or scripted motions) suggests candidate plans; a V-JEPA 2-AC world model conditioned on that context predicts what each plan will do with the tool; and the robot executes the plan with the best predicted outcome. On a simulated SO-101 arm with held-out tools and an unseen tool category, predicting before acting raises success from 49% to 92% and nearly doubles time efficiency. The demonstration context helps only slightly so far. The world model does not yet capture hidden properties such as friction, and our fine-tuned &pi;0.5 does not yet propose motions that make contact. Both are the next steps.</p>
+
+<h2>Demonstrations of the new tool</h2>
+<p class="muted">Before acting, the robot sees two short recordings of the tool in other scenes. These are its only information about the tool.</p>
+<div class="row c2">
+  <div><video src="media/pi05/ep_00040_00_stick_03_demo1.mp4" autoplay muted loop playsinline></video><div class="cap">Demo 1: push with <code>stick_03</code>.</div></div>
+  <div><video src="media/pi05/ep_00040_00_stick_03_demo2.mp4" autoplay muted loop playsinline></video><div class="cap">Demo 2: push with <code>stick_03</code>, a different scene.</div></div>
+</div>
+
+<h2>Comparison</h2>
+<p class="muted">Drag the divider. Left: plan chosen with the world model. Right: proposer's first plan.</p>
+<div class="tabs" id="cmpTabs">
+  <button class="on" data-ep="job003_ep_00292_02_drag">Drag 1</button>
+  <button data-ep="job005_ep_00292_03_drag">Drag 2</button>
+  <button data-ep="job013_ep_00040_00_push">Push</button>
+  <button data-ep="job008_ep_00204_00_drag">Drag 3</button>
+</div>
+<div class="cmp" id="cmp">
+  <video class="base" muted loop playsinline autoplay src="media/ep/job003_ep_00292_02_drag_D.mp4"></video>
+  <video class="top" muted loop playsinline autoplay src="media/ep/job003_ep_00292_02_drag_A.mp4"></video>
+  <div class="line"></div><div class="handle"></div>
+</div>
+
+<h2>Held-out episodes</h2>
+<p class="muted">Each episode replayed four ways from the evaluation. All tools are unseen during training.</p>
+<div class="tabs" id="epTabs"></div>
+<div class="row c4" id="epGrid"></div>
+
+<h2>With &pi;0.5 as the proposer</h2>
+<p class="muted">The same push with <code>stick_03</code> (demos above), with &pi;0.5 proposing motions. &pi;0.5 moves toward the object but never lowers the stick behind it, so no condition succeeds. Here the proposer, not the world model, is the limiting factor.</p>
+<div class="row c4">
+  <div><video src="media/pi05/ep_00040_00_stick_03_wm_vla_ctx.mp4" muted loop playsinline autoplay></video><div class="cap"><b>World model + VLA + context</b><br><span class="no">fail</span></div></div>
+  <div><video src="media/pi05/ep_00040_00_stick_03_wm_vla.mp4" muted loop playsinline autoplay></video><div class="cap"><b>World model + VLA</b><br><span class="no">fail</span></div></div>
+  <div><video src="media/pi05/ep_00040_00_stick_03_vla_ctx.mp4" muted loop playsinline autoplay></video><div class="cap"><b>VLA + context</b> (chunk closest to the demos)<br><span class="no">fail</span></div></div>
+  <div><video src="media/pi05/ep_00040_00_stick_03_vla.mp4" muted loop playsinline autoplay></video><div class="cap"><b>VLA only</b><br><span class="no">fail</span></div></div>
+</div>
+
+<h2>Results</h2>
+<p class="muted">72 held-out episodes (push, pull and drag goals; unseen tool instances and an unseen category). Every condition sees the same scenes, tools and candidate plans.</p>
+<table>
+  <thead><tr><th>Plan selection</th><th class="n">Success</th><th class="n">Time efficiency</th></tr></thead>
+  <tbody>
+    <tr class="ours"><td>World model with demonstration context</td><td class="n">92%</td><td class="n">0.84</td></tr>
+    <tr><td>Same model, context removed</td><td class="n">89%</td><td class="n">0.83</td></tr>
+    <tr><td>World model trained without context</td><td class="n">88%</td><td class="n">0.82</td></tr>
+    <tr><td>Least arm motion (no world model)</td><td class="n">69%</td><td class="n">0.57</td></tr>
+    <tr><td>Random candidate</td><td class="n">68%</td><td class="n">0.58</td></tr>
+    <tr><td>Proposer's first plan (no world model)</td><td class="n">49%</td><td class="n">0.40</td></tr>
+    <tr><td class="muted">Fastest plan found by searching in the simulator</td><td class="n muted">100%</td><td class="n muted">1.00</td></tr>
+  </tbody>
+</table>
+<p class="cap">Time efficiency: fastest achievable time to goal divided by the time taken, 0 for failures. With &pi;0.5 proposing (24 episodes): 8% with the world model, with or without context; 4% alone.</p>
+<ul>
+  <li>Predicting outcomes is what makes unseen tools usable. It beats random and minimal-motion choices by more than 20 points.</li>
+  <li>The demonstration context adds a few points, mostly not significant. When given a tool's true friction, the model does no better, so it has not learned how friction changes the outcome.</li>
+  <li>Next: friction-sensitive world-model training, tasks that can only be solved with the right tool property, and a proposer that makes contact.</li>
+</ul>
+
+<footer>Ashrith Edukulla &middot; 2026</footer>
+</main>
 
 <script>
-// before/after slider with synced videos
+const sync = vids => setInterval(() => { const t = vids[0].currentTime; vids.slice(1).forEach(v => { if (Math.abs(v.currentTime - t) > 0.08) v.currentTime = t; }); }, 400);
+
+// comparison slider
 (() => {
   const box = document.getElementById('cmp'), top = box.querySelector('.top'), base = box.querySelector('.base');
-  const bar = box.querySelector('.bar'), knob = box.querySelector('.knob');
-  const set = x => { const p = Math.min(100, Math.max(0, x)); top.style.clipPath = `inset(0 ${100 - p}% 0 0)`; bar.style.left = knob.style.left = p + '%'; };
+  const line = box.querySelector('.line'), handle = box.querySelector('.handle');
+  const set = p => { p = Math.min(100, Math.max(0, p)); top.style.clipPath = `inset(0 ${100 - p}% 0 0)`; line.style.left = handle.style.left = p + '%'; };
   const move = e => { const r = box.getBoundingClientRect(); set((e.clientX - r.left) / r.width * 100); };
-  let drag = false;
-  box.addEventListener('pointerdown', e => { drag = true; box.setPointerCapture(e.pointerId); move(e); });
-  box.addEventListener('pointerup', () => drag = false);
-  box.addEventListener('pointermove', e => { if (drag) move(e); });
-  setInterval(() => { if (Math.abs(top.currentTime - base.currentTime) > 0.08) top.currentTime = base.currentTime; }, 400);
-  document.querySelectorAll('#cmpSeg button').forEach(b => b.onclick = () => {
-    document.querySelectorAll('#cmpSeg button').forEach(x => x.classList.toggle('on', x === b));
-    base.src = `media/${b.dataset.ep}_D.mp4`; top.src = `media/${b.dataset.ep}_A.mp4`;
-    Promise.all([base.play(), top.play()]).catch(() => {}); set(50);
+  let down = false;
+  box.addEventListener('pointerdown', e => { down = true; box.setPointerCapture(e.pointerId); move(e); });
+  box.addEventListener('pointerup', () => down = false);
+  box.addEventListener('pointermove', e => { if (down) move(e); });
+  sync([base, top]);
+  document.querySelectorAll('#cmpTabs button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#cmpTabs button').forEach(x => x.classList.toggle('on', x === b));
+    base.src = `media/ep/${b.dataset.ep}_D.mp4`; top.src = `media/ep/${b.dataset.ep}_A.mp4`; set(50);
   });
 })();
 
-// episode explorer
+// held-out episodes: [stem, task, [A, C, D, best]] with [success, seconds]
 (() => {
   const E = [
-    ["rescue","job003_ep_00292_02_drag","Drag","hook_03",["A ✓ 2.9s","C ✓ 2.9s","D ✗","best ✓ 2.8s"]],
-    ["rescue","job005_ep_00292_03_drag","Drag","angled_03",["A ✓ 3.2s","C ✓ 2.9s","D ✗","best ✓ 2.7s"]],
-    ["rescue","job013_ep_00040_00_push","Push","angled_03",["A ✓ 3.0s","C ✓ 3.0s","D ✗","best ✓ 2.5s"]],
-    ["ctx","job001_ep_00397_00_pull","Pull","hook_03",["A ✓ 2.7s","C ✗","D ✓ 2.9s","best ✓ 2.6s"]],
-    ["ctx","job002_ep_00388_03_push","Push","pusher_03",["A ✓ 2.6s","C ✗","D ✓ 2.7s","best ✓ 2.5s"]],
-    ["ctx","job006_ep_00040_02_push","Push","hook_03",["A ✓ 2.5s","C ✓ 2.6s","D ✓ 3.6s","best ✓ 2.5s"]],
-    ["drag","job004_ep_00198_00_drag","Drag","lshape_03",["A ✗","C ✗","D ✗","best ✓ 2.3s"]],
-    ["drag","job008_ep_00204_00_drag","Drag","angled_03",["A ✓ 3.0s","C ✓ 3.0s","D ✗","best ✓ 2.8s"]],
-    ["drag","job014_ep_00435_02_drag","Drag","stick_03",["A ✓ 2.2s","C ✓ 2.1s","D ✗","best ✓ 2.1s"]],
-    ["fail","job000_ep_00119_00_pull","Pull","hook_03",["A ✗","C ✗","D ✗","best ✓ 2.6s"]],
-    ["fail","job017_ep_00307_01_drag","Drag","lshape_03",["A ✗","C ✗","D ✓ 2.9s","best ✓ 2.2s"]],
-    ["fail","job036_ep_00409_00_drag","Drag","curved_00",["A ✗","C ✗","D ✓ 3.8s","best ✓ 2.5s"]],
+    ["job003_ep_00292_02_drag", "Drag", [[1,2.9],[1,2.9],[0],[1,2.8]]],
+    ["job005_ep_00292_03_drag", "Drag", [[1,3.2],[1,2.9],[0],[1,2.7]]],
+    ["job013_ep_00040_00_push", "Push", [[1,3.0],[1,3.0],[0],[1,2.5]]],
+    ["job001_ep_00397_00_pull", "Pull", [[1,2.7],[0],[1,2.9],[1,2.6]]],
+    ["job002_ep_00388_03_push", "Push", [[1,2.6],[0],[1,2.7],[1,2.5]]],
+    ["job006_ep_00040_02_push", "Push", [[1,2.5],[1,2.6],[1,3.6],[1,2.5]]],
+    ["job008_ep_00204_00_drag", "Drag", [[1,3.0],[1,3.0],[0],[1,2.8]]],
+    ["job014_ep_00435_02_drag", "Drag", [[1,2.2],[1,2.1],[0],[1,2.1]]],
+    ["job004_ep_00198_00_drag", "Drag", [[0],[0],[0],[1,2.3]]],
+    ["job000_ep_00119_00_pull", "Pull", [[0],[0],[0],[1,2.6]]],
+    ["job017_ep_00307_01_drag", "Drag", [[0],[0],[1,2.9],[1,2.2]]],
+    ["job036_ep_00409_00_drag", "Drag", [[0],[0],[1,3.8],[1,2.5]]],
   ];
-  const pv = document.getElementById('pv'), pc = document.getElementById('pc'), pl = document.getElementById('pl');
+  const keys = ["A", "C", "D", "best"];
+  const names = ["World model + context", "World model, no context", "No world model", "Best plan (simulator search)"];
+  const tabs = document.getElementById('epTabs'), grid = document.getElementById('epGrid');
+  let timer;
   const show = i => {
-    const [, id, task, tool, chips] = E[i];
-    pv.src = `videos/replays/${id}.mp4`; pv.play().catch(() => {});
-    pc.innerHTML = `<span class="chip"><b>${task}</b> · ${tool}</span>` + chips.map(c => `<span class="chip ${c.includes('✓') ? 'ok' : 'no'}">${c}</span>`).join('');
-    pl.querySelectorAll('.ep').forEach(b => b.classList.toggle('on', +b.dataset.i === i));
+    tabs.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === i));
+    const [stem, , res] = E[i];
+    grid.innerHTML = keys.map((k, j) => {
+      const [ok, t] = res[j];
+      const r = ok ? `<span class="ok">success, ${t.toFixed(1)} s</span>` : `<span class="no">fail</span>`;
+      return `<div><video src="media/ep/${stem}_${k}.mp4" muted loop playsinline autoplay></video><div class="cap"><b>${names[j]}</b><br>${r}</div></div>`;
+    }).join('');
+    clearInterval(timer); timer = sync([...grid.querySelectorAll('video')]);
   };
-  const render = g => {
-    pl.innerHTML = '';
-    E.forEach((e, i) => {
-      if (g !== 'all' && e[0] !== g) return;
-      const b = document.createElement('button'); b.className = 'ep'; b.dataset.i = i;
-      const dots = e[4].map(c => c.includes('✓') ? '🟢' : '🔴').join('');
-      b.innerHTML = `<div class="k">${e[2]} · ${e[3]}</div><div class="s">A · C · D · best</div><div class="dots">${dots}</div>`;
-      b.onclick = () => show(i); pl.appendChild(b);
-    });
-    show(+pl.firstChild.dataset.i);
-  };
-  document.querySelectorAll('#filt button').forEach(b => b.onclick = () => {
-    document.querySelectorAll('#filt button').forEach(x => x.classList.toggle('on', x === b)); render(b.dataset.g);
+  const count = {};
+  E.forEach((e, i) => {
+    count[e[1]] = (count[e[1]] || 0) + 1;
+    const b = document.createElement('button'); b.textContent = `${e[1]} ${count[e[1]]}`; b.onclick = () => show(i); tabs.appendChild(b);
   });
-  render('all');
-})();
-
-// bars animate in when scrolled into view
-(() => {
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.querySelectorAll('.fill').forEach(f => f.style.width = f.dataset.v + '%'); io.disconnect(); } }), { threshold: .3 });
-  io.observe(document.getElementById('bars'));
+  show(0);
 })();
 </script>
 </body>

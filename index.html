@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning to Use a New Tool from a Demonstration: Context-Conditioned World Models for Tool Use</title>
+<meta name="description" content="A robot sees a short demonstration of an unfamiliar tool, imagines what its candidate motions would do with that tool using a context-conditioned V-JEPA 2-AC world model, and picks the plan that reaches the goal. Work in progress, simulated SO-101 arm in MuJoCo.">
+<style>
+  :root { --text: #191919; --muted: #5f5f5f; --rule: #e5e5e5; --accent: #257de0; --bg: #ffffff; --soft: #f6f7f9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--text); background: var(--bg); }
+  main { max-width: 940px; margin: 0 auto; padding: 48px 24px 80px; }
+  header { text-align: center; margin-bottom: 36px; }
+  h1 { font-size: 2.05rem; line-height: 1.25; margin: 0 0 14px; letter-spacing: -0.01em; }
+  .author { font-size: 1.1rem; margin: 6px 0; }
+  .status { display: inline-block; margin-top: 12px; padding: 4px 12px; border-radius: 999px; background: #fff4e5; color: #8a4b00; font-size: 0.9rem; }
+  h2 { font-size: 1.45rem; margin: 52px 0 12px; padding-top: 8px; border-top: 1px solid var(--rule); }
+  h3 { font-size: 1.12rem; margin: 30px 0 8px; }
+  p, li { color: var(--text); }
+  .abstract { background: var(--soft); border-radius: 10px; padding: 20px 24px; }
+  .abstract p { margin: 0; text-align: justify; }
+  figure { margin: 22px 0; }
+  figure img, figure video, figure svg { width: 100%; height: auto; display: block; border-radius: 6px; }
+  figcaption { color: var(--muted); font-size: 0.92rem; margin-top: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.95rem; margin: 14px 0; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--rule); text-align: left; }
+  th { font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.method td { font-weight: 600; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .grid2 figure { margin: 0; }
+  @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } h1 { font-size: 1.6rem; } }
+  .callout { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; margin: 18px 0; }
+  .muted { color: var(--muted); }
+  code { font-size: 0.9em; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+  nav { text-align: center; font-size: 0.95rem; margin-top: 18px; }
+  nav a { color: var(--accent); text-decoration: none; margin: 0 8px; }
+  footer { margin-top: 64px; color: var(--muted); font-size: 0.88rem; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Learning to Use a New Tool from a Demonstration:<br>Context-Conditioned World Models for Tool Use</h1>
+  <div class="author">Ashrith Edukulla</div>
+  <div class="status">Work in progress &middot; preliminary simulation results &middot; December 2026</div>
+  <nav><a href="#abstract">Abstract</a> <a href="#idea">Idea</a> <a href="#setup">Setup</a> <a href="#results">Results</a> <a href="#demos">Videos</a> <a href="#next">Next steps</a></nav>
+</header>
+
+<section id="abstract">
+<h2>Abstract</h2>
+<div class="abstract"><p>
+Two tools can look alike and behave very differently: one grips, the other slides; one has a hook that can pull, the other only pushes. We study whether a robot can learn how to use an <em>unfamiliar</em> tool from a short demonstration of that tool and use it to solve a new task. Our system has four parts. A tool-context encoder reads the demonstrations. A vision-language-action (VLA) model or a motion proposer suggests candidate plans. A <strong>context-conditioned V-JEPA 2-AC world model</strong> imagines what each plan would do with that tool. A planner executes the plan whose imagined outcome best reaches the goal.
+On a simulated SO-101 arm in MuJoCo, with tools and tool categories held out from training, imagining outcomes before acting raises success from 49% to 86&ndash;92% and roughly doubles time efficiency over executing the proposer's first plan. It also clearly beats choosing a random or minimal-motion plan (68&ndash;69%).
+The demonstration context adds only a small, mostly non-significant gain on top of imagination, and the system does not yet use hidden properties such as friction that only the demonstration reveals. A fine-tuned &pi;0.5 VLA proposer does not yet produce plans that touch the object. These results support "imagine, then choose" as a way to use new tools, and locate the open problems precisely: friction-aware dynamics in the world model, and a proposer that generates contact-rich tool motions.
+</p></div>
+</section>
+
+<section id="idea">
+<h2>The idea</h2>
+<p>People rarely need a manual to use a new tool. They watch it being used once and can predict what it will do. We give the robot the same thing: a few seconds of demonstration of each candidate tool. Instead of training a policy to copy the demonstration, the robot uses it to <em>predict</em>. For every candidate tool and every candidate motion, it imagines the outcome with a world model conditioned on what the demonstration revealed, and only then acts.</p>
+
+<figure>
+<img src="assets/architecture.png" alt="Inference architecture: support demonstrations go through the context encoder to a tool context; the VLA proposer suggests action chunks from the current observation; the world-model ensemble predicts rollouts given the context; a goal-conditioned scorer selects the tool and plan; a joint controller executes and the loop repeats.">
+<figcaption><strong>Inference architecture.</strong> One support demonstration per candidate tool is encoded once into a cached tool context <em>z<sub>i</sub></em>. The VLA proposes joint-space action chunks from the image, joint state, goal and tool name, but never sees the context. The world model receives the scene, actions and context and predicts object motion, contact and success; ensemble disagreement gives the uncertainty <em>U</em>. The scorer picks the tool and plan, the controller executes the first chunk, and the loop repeats. Because context enters only through the world model, the candidate plans are identical with and without context: any change in behavior comes from what the model <em>predicts</em>. Nothing is fine-tuned at test time.<br>
+<em>In the experiments below:</em> the world model is the V-JEPA 2-AC variant (frozen ViT-g features, action-conditioned predictor, context added to the robot-state token, one member). The context comes from 2 demonstrations of the tool. Scripted proposals are scored over a 5.3 s horizon and executed whole; &pi;0.5 replans every 0.33 s.</figcaption>
+</figure>
+
+<h3>Questions we test</h3>
+<ol>
+<li><strong>Does imagining outcomes help use a new tool?</strong> Compare choosing plans with the world model against executing the proposer's plan directly, a random plan, or the plan with the least arm motion.</li>
+<li><strong>Does the demonstration context help?</strong> Same world model with context zeroed; a world model trained without context; an oracle given the tool's true friction.</li>
+<li><strong>Does it use properties that only the demo reveals?</strong> Tools with identical looks but different friction; dragging works only with a grippy tool.</li>
+<li><strong>Is it efficient?</strong> Time to goal and arm path relative to the fastest plan that succeeds in simulation, and how often the fastest tool is chosen.</li>
+</ol>
+</section>
+
+<section id="setup">
+<h2>Setup</h2>
+<ul>
+<li><strong>Robot and simulator:</strong> a LeRobot SO-101 arm in MuJoCo with overhead, side and wrist cameras at 30 Hz. The tool is held in the gripper from the start.</li>
+<li><strong>Tools:</strong> 30 procedurally generated tools in 6 categories (stick, flat pusher, L-shape, hook, angled stick, curved pusher) with varied size, mass and friction. Friction levels are permuted within each category, so appearance does not reveal friction.</li>
+<li><strong>Tasks:</strong> push, pull, sweep, rotate, and <em>drag</em> (press on a flat object's top and drag it: it moves only if the tool grips better than the object), plus free-space and labeled failure episodes.</li>
+<li><strong>Data (toolworld_v2):</strong> 1,140 episodes (600 drag). Episodes come in groups that start from the same simulator state and try different actions.</li>
+<li><strong>Held-out evaluation:</strong> unseen <em>instances</em> of known categories (<code>stick_03</code>, <code>pusher_03</code>, <code>lshape_03</code>, <code>hook_03</code>, <code>angled_03</code>) and an unseen <em>category</em> (curved pushers <code>curved_00&ndash;04</code>). Every test uses only these tools.</li>
+<li><strong>World model:</strong> V-JEPA 2-AC. A frozen ViT-g encoder (256 tokens per frame, one frame every 0.27 s) feeds an action-conditioned predictor. The tool context is added to the robot-state token through a zero-initialized projection. Readout heads predict object position, contact and success. The model was fine-tuned on frames around contact onset; demonstration-consistency loss was down-weighted.</li>
+<li><strong>Proposers:</strong> (i) &pi;0.5 (LeRobot, LoRA rank 32 on 301 successful training episodes, 10k steps, 2&times;A100), replanning every 0.33 s; (ii) a scripted proposer that samples complete push, pull and drag motions, used to test the planning idea independently of the VLA.</li>
+<li><strong>Protocol:</strong> 72 held-out episodes per condition (push, pull and drag goals). There are 3 candidate tools per episode (the recorded tool plus two others) and 12 plans per tool. Every condition sees the same episodes, tools, plans and seeds, so all comparisons are paired.</li>
+</ul>
+</section>
+
+<section id="results">
+<h2>Results</h2>
+
+<h3>1. Imagining before acting makes new tools usable</h3>
+<figure>
+<img src="assets/efficiency_seed0.png" alt="Bar charts of success rate and time efficiency for each condition on 72 held-out episodes.">
+<figcaption>72 held-out episodes; every plan was also executed in simulation, so each condition's choice is scored by its true outcome. World-model rows use the efficiency-aware score (predicted goal progress &minus; uncertainty &minus; 0.1 &times; predicted time to goal). Time efficiency compares each episode's time to goal with the fastest plan that succeeds in simulation, counting a failure as 0.</figcaption>
+</figure>
+<p>Choosing plans by imagined outcome raises success from <strong>49%</strong> (the proposer's first plan) to <strong>92%</strong>, and time efficiency from 0.40 to 0.84. It is not just "pick the shortest plan": a random plan reaches 68%, and the least-arm-motion plan 69%. Within each tool, the world model's score separates plans that will succeed from plans that will fail (AUC 0.69), and its predicted time to goal correlates with the real one (r = 0.51).</p>
+
+<h3>2. The demonstration context helps only a little so far</h3>
+<table>
+<thead><tr><th>Condition (planner score without time term)</th><th class="num">Success</th><th class="num">vs A: episodes only A / only other</th><th class="num">p (McNemar)</th></tr></thead>
+<tbody>
+<tr class="method"><td>A &nbsp;world model + demo context</td><td class="num">86%</td><td class="num">&ndash;</td><td class="num">&ndash;</td></tr>
+<tr><td>B &nbsp;same model, context zeroed</td><td class="num">85%</td><td class="num">2 / 1</td><td class="num">1.0</td></tr>
+<tr><td>C &nbsp;world model trained without context</td><td class="num">79%</td><td class="num">6 / 1</td><td class="num">0.13</td></tr>
+<tr><td>E &nbsp;given the tool's true friction (oracle)</td><td class="num">75%</td><td class="num">10 / 2</td><td class="num">0.04</td></tr>
+<tr><td>D &nbsp;no world model</td><td class="num">49%</td><td class="num">30 / 3</td><td class="num">&lt;0.001</td></tr>
+</tbody>
+</table>
+<p>The model trained with context is somewhat better than the one trained without it (+7 points success, +0.10 time efficiency; bootstrap 95% CI for time efficiency +0.03 to +0.16). Removing the context at test time from the trained model changes almost nothing, though. Most of the benefit comes from training with demonstrations, not from reading them at test time. Giving the model the true friction makes it <em>worse</em>, which shows the world model has not learned how friction changes outcomes.</p>
+<figure>
+<img src="assets/suite1_success.png" alt="Closed-loop success by condition, overall and per task.">
+<figcaption>The same comparison per task. Most of the world model's gain is on drag (35% &rarr; 86%).</figcaption>
+</figure>
+
+<h3>3. Hidden properties are not used yet</h3>
+<figure>
+<img src="assets/drag_choice.png" alt="How often a drag plan was chosen with a grippy versus a slippery tool, per condition.">
+<figcaption>60 held-out drag episodes. A friction-aware planner would choose drags (which work only if the tool grips better than the object) far more often with grippy tools than with slippery ones, and pushes otherwise. Every condition, including the friction oracle, chooses drags at similar rates either way. Each drag chosen with a slippery tool failed.</figcaption>
+</figure>
+<p>A direct test points the same way. Rolled out from the frame before contact, the world model's predicted drag displacement differs by only 0.02 cm between the lowest and highest tool friction. On a drag goal the planner succeeds mostly by choosing a push, which works regardless of friction.</p>
+
+<h3>4. The VLA proposer is the other bottleneck</h3>
+<p>With &pi;0.5 proposing the plans, success is 8% with the world model and context, 8% without context, and 4% for &pi;0.5 alone (24 episodes). As the video below shows, &pi;0.5 moves the tool toward the object but never lowers it to push. With no contact-making candidates, the world model has nothing good to choose from. With 301 demonstrations spread across 6 tasks and 25 training tools, the fine-tune is likely far too thin for the precision tool use needs.</p>
+</section>
+
+<section id="demos">
+<h2>Videos</h2>
+
+<h3>One held-out tool, four ways to act, and the demonstrations behind the context</h3>
+<figure>
+<video controls muted loop playsinline preload="metadata" src="videos/pi05_four_conditions_stick03.mp4"></video>
+<figcaption>Push with the held-out straight stick <code>stick_03</code>; the green circle is the goal and the white ring is the object. <strong>Left:</strong> the two demonstrations of this tool the context is computed from (recorded pushes in other scenes). <strong>Middle and right:</strong> &pi;0.5 as the VLA under world model + VLA + context, world model + VLA, VLA + context (no world model: the chunk whose motion relative to the object best matches the demos), and VLA alone. All four fail: the stick never reaches table height behind the object.</figcaption>
+</figure>
+
+<h3>Held-out episodes with the scripted proposer</h3>
+<p class="muted">Each video shows one episode four ways, replayed exactly from the evaluation: <strong>A</strong> world model + demo context, <strong>C</strong> world model trained without context, <strong>D</strong> the proposer's first plan with no world model, and the <strong>fastest plan that succeeds in simulation</strong> over all candidate tools. Orange dots show the object path the world model imagined for the chosen plan.</p>
+<h3>Imagination rescues the episode (A succeeds, D fails)</h3>
+<div class="grid2">
+<figure><video controls muted loop playsinline preload="metadata" src="videos/replays/job003_ep_00292_02_drag.mp4"></video><figcaption>Drag, held-out tool <code>hook_03</code> (A's choice). A ✓ 2.9s · C ✓ 2.9s · D ✗ · best ✓ 2.8s</figcaption></figure>
+<figure><video controls muted loop playsinline preload="metadata" src="videos/replays/job005_ep_00292_03_drag.mp4"></video><figcaption>Drag, held-out tool <code>angled_03</code> (A's choice). A ✓ 3.2s · C ✓ 2.9s · D ✗ · best ✓ 2.7s</figcaption></figure>
+<figure><video controls muted loop playsinline preload="metadata" src="videos/replays/job013_ep_00040_00_push.mp4"></video><figcaption>Push, held-out tool <code>angled_03</code> (A's choice). A ✓ 3.0s · C ✓ 3.0s · D ✗ · best ✓ 2.5s</figcaption></figure>
+</div>
+<h3>With vs without context choose differently</h3>
+<div class="grid2">
+<figure><video controls muted loop playsinline preload="metadata" src="videos/replays/job001_ep_00397_00_pull.mp4"></video><figcaption>Pull, held-out tool <code>hook_03</code> (A's choice). A ✓ 2.7s · C ✗ · D ✓ 2.9s · best ✓ 2.6s</figcaption></figure>
+<figure><video controls muted loop playsinline preload="metadata" src="videos/replays/job002_ep_00388_03_push.mp4"></video><figcaption>Push, held-out tool <code>pusher_03</code> (A's choice). A ✓ 2.6s · C ✗ · D ✓ 2.7s · best ✓ 2.5s</figcaption></figure>
+<figure><video controls muted loop playsinline preload="metadata" src="videos/replays/job006_ep_00040_02_push.mp4"></video><figcaption>Push, held-out tool <code>hook_03</code> (A's choice). A ✓ 2.5s · C ✓ 2.6s · D ✓ 3.6s · best ✓ 2.5s</figcaption></figure>
+</div>
+<h3>Drag goals (friction-dependent)</h3>
+<div class="grid2">
+<figure><video controls muted loop playsinline preload="metadata" src="videos/replays/job004_ep_00198_00_drag.mp4"></video><figcaption>Drag, held-out tool <code>lshape_03</code> (A's choice). A ✗ · C ✗ · D ✗ · best ✓ 2.3s</figcaption></figure>
+<figure><video controls muted loop playsinline preload="metadata" src="videos/replays/job008_ep_00204_00_drag.mp4"></video><figcaption>Drag, held-out tool <code>angled_03</code> (A's choice). A ✓ 3.0s · C ✓ 3.0s · D ✗ · best ✓ 2.8s</figcaption></figure>
+<figure><video controls muted loop playsinline preload="metadata" src="videos/replays/job014_ep_00435_02_drag.mp4"></video><figcaption>Drag, held-out tool <code>stick_03</code> (A's choice). A ✓ 2.2s · C ✓ 2.1s · D ✗ · best ✓ 2.1s</figcaption></figure>
+</div>
+<h3>Failures: a successful plan existed but was not chosen</h3>
+<div class="grid2">
+<figure><video controls muted loop playsinline preload="metadata" src="videos/replays/job000_ep_00119_00_pull.mp4"></video><figcaption>Pull, held-out tool <code>hook_03</code> (A's choice). A ✗ · C ✗ · D ✗ · best ✓ 2.6s</figcaption></figure>
+<figure><video controls muted loop playsinline preload="metadata" src="videos/replays/job017_ep_00307_01_drag.mp4"></video><figcaption>Drag, held-out tool <code>lshape_03</code> (A's choice). A ✗ · C ✗ · D ✓ 2.9s · best ✓ 2.2s</figcaption></figure>
+<figure><video controls muted loop playsinline preload="metadata" src="videos/replays/job036_ep_00409_00_drag.mp4"></video><figcaption>Drag, held-out tool <code>curved_00</code> (A's choice). A ✗ · C ✗ · D ✓ 3.8s · best ✓ 2.5s</figcaption></figure>
+</div>
+<p class="muted">✓ = success, with the time until the object settled in the goal; ✗ = failure. "best" is the fastest successful plan found by executing all 36 candidates in simulation.</p>
+</section>
+
+<section id="next">
+<h2>What we learned and next steps</h2>
+<ul>
+<li><strong>Imagine, then choose works for unseen tools</strong>, including an unseen tool category: +43 points success over direct execution, and much better than random or minimal-motion choices.</li>
+<li><strong>The world model does not yet represent hidden tool physics.</strong> Next: train it with friction-contrastive pairs (same scene and motion, different friction) and add a state-based dynamics head, so the context has an effect to modulate.</li>
+<li><strong>Tasks must require the hidden property.</strong> Drag goals were solvable by pushing. Next: goals reachable only by friction-dependent actions, for example objects blocked on the push side.</li>
+<li><strong>The VLA must propose contact-rich tool motions.</strong> Next: check &pi;0.5 on its own training scenes, then single-task fine-tunes with more data, and a mixed proposer (VLA plus motion primitives).</li>
+<li><strong>Efficiency:</strong> adding predicted time to goal to the planner score raises time efficiency to 0.84&ndash;0.85; tool choice is still close to chance at picking the fastest tool (39% vs 33% chance).</li>
+</ul>
+</section>
+
+<footer>
+Ashrith Edukulla &middot; simulation study, results are preliminary and will be updated.
+</footer>
+</main>
+</body>
+</html>

@@ -53,12 +53,12 @@
   <div><video src="media/ep/job003_ep_00292_02_drag_A.mp4" autoplay muted loop playsinline></video>
     <div class="cap"><b>With the world model.</b> It predicts the outcome of 36 candidate motions (3 tools &times; 12) and executes the best: <span class="ok">success</span>.</div></div>
   <div><video src="media/ep/job003_ep_00292_02_drag_D.mp4" autoplay muted loop playsinline></video>
-    <div class="cap"><b>Without it.</b> The proposer's first motion with the given tool: <span class="no">the object misses the goal</span>.</div></div>
+    <div class="cap"><b>Without it.</b> The proposer's first motion with the given tool: <span class="no">the object barely moves</span>.</div></div>
 </div>
 <p class="cap" style="text-align:center;margin-top:10px">Held-out tools, same scene. The white ring marks the goal.</p>
 
 <h2>Abstract</h2>
-<p>Tools that look alike can behave very differently: one grips and another slides, one hooks and another only pushes. We ask whether a robot can learn how to use an unfamiliar tool from a short demonstration of it. A context encoder summarizes the demonstrations; a proposer (a VLA or scripted motions) suggests candidate plans; a V-JEPA 2-AC world model conditioned on that context predicts what each plan will do with the tool; and the robot executes the plan with the best predicted outcome. On a simulated SO-101 arm with held-out tools and an unseen tool category, predicting before acting raises success from 49% to 92% and nearly doubles time efficiency. The demonstration context helps only slightly so far. The world model does not yet capture hidden properties such as friction, and our fine-tuned &pi;0.5 does not yet propose motions that make contact. Both are the next steps.</p>
+<p>Tools that look alike can behave very differently: one grips and another slides, one hooks and another only pushes. We ask whether a robot can learn how to use an unfamiliar tool from a short demonstration of it. A context encoder summarizes the demonstrations; a proposer (a VLA or scripted motions) suggests candidate plans; a V-JEPA 2-AC world model conditioned on that context predicts what each plan will do with the tool; and the robot executes the plan with the best predicted outcome. On a simulated SO-101 arm with held-out tools and an unseen tool category, predicting before acting raises success from 49% to 86% and nearly doubles time efficiency. The demonstration context helps only slightly so far. The world model does not yet capture hidden properties such as friction, and our fine-tuned &pi;0.5 does not yet propose motions that make contact. Both are the next steps.</p>
 
 <h2>Demonstrations of the new tool</h2>
 <p class="muted">Before acting, the robot sees two short recordings of the tool in other scenes. These are its only information about the tool.</p>
@@ -98,21 +98,22 @@
 <h2>Results</h2>
 <p class="muted">72 held-out episodes (push, pull and drag goals; unseen tool instances and an unseen category). Every condition sees the same scenes, tools and candidate plans.</p>
 <table>
-  <thead><tr><th>Plan selection</th><th class="n">Success</th><th class="n">Time efficiency</th></tr></thead>
+  <thead><tr><th>Plan selection</th><th class="n">Success</th><th class="n">Time efficiency</th><th class="n">With time penalty<sup>*</sup></th></tr></thead>
   <tbody>
-    <tr class="ours"><td>World model with demonstration context</td><td class="n">92%</td><td class="n">0.84</td></tr>
-    <tr><td>Same model, context removed</td><td class="n">89%</td><td class="n">0.83</td></tr>
-    <tr><td>World model trained without context</td><td class="n">88%</td><td class="n">0.82</td></tr>
-    <tr><td>Least arm motion (no world model)</td><td class="n">69%</td><td class="n">0.57</td></tr>
-    <tr><td>Random candidate</td><td class="n">68%</td><td class="n">0.58</td></tr>
-    <tr><td>Proposer's first plan (no world model)</td><td class="n">49%</td><td class="n">0.40</td></tr>
-    <tr><td class="muted">Fastest plan found by searching in the simulator</td><td class="n muted">100%</td><td class="n muted">1.00</td></tr>
+    <tr class="ours"><td>World model with demonstration context</td><td class="n">86%</td><td class="n">0.77</td><td class="n">92% / 0.85</td></tr>
+    <tr><td>Same model, context removed</td><td class="n">85%</td><td class="n">0.77</td><td class="n">89% / 0.83</td></tr>
+    <tr><td>World model trained without context</td><td class="n">79%</td><td class="n">0.68</td><td class="n">88% / 0.82</td></tr>
+    <tr><td>World model given the tool's true friction</td><td class="n">75%</td><td class="n">0.65</td><td class="n">83% / 0.77</td></tr>
+    <tr><td>Least arm motion (no world model)</td><td class="n">69%</td><td class="n">0.57</td><td class="n muted">&ndash;</td></tr>
+    <tr><td>Random candidate (expected)</td><td class="n">68%</td><td class="n">0.58</td><td class="n muted">&ndash;</td></tr>
+    <tr><td>Proposer's first plan (no world model)</td><td class="n">49%</td><td class="n">0.40</td><td class="n muted">&ndash;</td></tr>
+    <tr><td class="muted">Fastest plan found by searching in the simulator</td><td class="n muted">100%</td><td class="n muted">1.00</td><td class="n muted">&ndash;</td></tr>
   </tbody>
 </table>
-<p class="cap">Time efficiency: fastest achievable time to goal divided by the time taken, 0 for failures. With &pi;0.5 proposing (24 episodes): 8% with the world model, with or without context; 4% alone.</p>
+<p class="cap">Success rates are from closed-loop runs in simulation. Time efficiency is the fastest achievable time to goal divided by the time taken, counting failures as 0. <sup>*</sup>Computed offline, not run live: the same candidate plans re-ranked with a penalty on predicted time to goal, scored by their simulated outcomes. This replay reproduces all 72 live outcomes of the standard planner exactly. One evaluation seed; differences between the context conditions are within noise. With &pi;0.5 proposing (24 episodes), the object reached the goal in 1 episode with the world model, both with and without context, and in none with &pi;0.5 alone. A further episode counted as a success in every condition only because the object started inside the goal.</p>
 <ul>
-  <li>Predicting outcomes is what makes unseen tools usable. It beats random and minimal-motion choices by more than 20 points.</li>
-  <li>The demonstration context adds a few points, mostly not significant. When given a tool's true friction, the model does no better, so it has not learned how friction changes the outcome.</li>
+  <li>Predicting outcomes is what makes unseen tools usable: 86% vs 49% for the proposer's first plan, and 17 points above random or minimal-motion choices.</li>
+  <li>The demonstration context adds a few points, mostly not significant. Given a tool's true friction, the model does worse, so it has not learned how friction changes the outcome.</li>
   <li>Next: friction-sensitive world-model training, tasks that can only be solved with the right tool property, and a proposer that makes contact.</li>
 </ul>
 
